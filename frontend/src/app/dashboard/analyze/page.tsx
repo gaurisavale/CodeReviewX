@@ -5,7 +5,8 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Upload, Sparkles, PlayCircle, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
 import { Panel } from "@/components/ui";
-import { analyzeCode, fetchDemoProject, ApiError } from "@/lib/api";
+import { analyzeCode, fetchDemoProject, ApiError, inBrowserMode } from "@/lib/api";
+import { getEngine } from "@/lib/engine";
 import { useAnalysis } from "@/lib/store";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
@@ -37,6 +38,8 @@ function AnalyzePageInner() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    // Live demo: start loading the in-browser Python engine while the visitor reads the code.
+    if (inBrowserMode()) getEngine().catch(() => {});
     if (params.get("demo") === "1") {
       loadDemo(params.get("sample") || "orders");
     }

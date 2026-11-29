@@ -6,6 +6,8 @@
 MEASURE (AST analyzer)  ->  RANK (trained model)  ->  EXPLAIN (rules or LLM)  ->  VISUALIZE  ->  REFACTOR (re-measured)
 ```
 
+**[Live demo →](https://gaurisavale.github.io/CodeReviewX/dashboard/analyze/?demo=1)** The real analyzer and defect-risk model run in your browser, no server and no sign-up.
+
 Symbiosis Institute of Technology, Nagpur. Project-based learning (PBL) project.
 
 ## What is in the box
@@ -67,6 +69,18 @@ npm run dev                                # http://localhost:3000
 ```
 
 Or everything at once: `docker compose up --build`. Shortcuts are in the `Makefile`.
+
+## Live demo (runs in the browser)
+
+The demo at `https://gaurisavale.github.io/CodeReviewX/` is a static build of the dashboard. Instead of calling the API, it loads [Pyodide](https://pyodide.org) (CPython compiled to WebAssembly) and runs the **same Python files** as the backend: analyzer, scoring, defect-risk model, explainer and refactor engine. Results are identical to the API (checked against `analyze_one` on the bundled samples). Code never leaves the visitor's machine.
+
+* `backend/browser_engine.py` is the entry point (the API pipeline without FastAPI and the database).
+* `backend/ml/artifacts/risk_model.json` is a plain-JSON copy of the logistic regression (`python -m ml.export_json`), so no scikit-learn is needed at runtime.
+* `frontend/scripts/bundle-engine.mjs` copies those files into `public/engine/` before every build.
+* `frontend/src/lib/engine.ts` boots Pyodide; `src/lib/api.ts` picks the engine with `NEXT_PUBLIC_ENGINE` = `browser`, `api` or `auto` (default: use the backend, fall back to the browser if it can't be reached).
+* `.github/workflows/pages.yml` builds it (`npm run build:demo`) and publishes it on every push to `main`. One-time setup: repo **Settings → Pages → Source: GitHub Actions**.
+
+History, projects, ZIP and GitHub repo scans need the backend, so the demo points visitors to the full app for those.
 
 ## API
 

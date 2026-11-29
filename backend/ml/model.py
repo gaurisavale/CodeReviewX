@@ -12,8 +12,6 @@ import math
 import os
 from typing import Dict, List, Optional
 
-import joblib
-
 from ml.features import FEATURES, PRETTY
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "artifacts")
@@ -31,12 +29,21 @@ GROUPS = {
 
 class RiskModel:
     def __init__(self, path: Optional[str] = None):
-        path = path or os.path.join(ART, "risk_model.joblib")
-        bundle = joblib.load(path)
-        self.pipe = bundle["model"]
-        self.features: List[str] = bundle["features"]
-        self.scaler = self.pipe.named_steps["standardscaler"]
-        self.clf = self.pipe.named_steps["logisticregression"]
+        path = path or os.path.join(ART, "risk_model.json")
+        if path.endswith(".json"):
+            # Plain-JSON copy (ml/export_json.py): no scikit-learn needed, works in the browser demo.
+            with open(path) as fh:
+                m = json.load(fh)
+            self.features = m["features"]
+            self.mean, self.scale, self.coef, self.intercept = m["mean"], m["scale"], m["coef"], m["intercept"]
+        else:
+            import joblib  # only needed for the original scikit-learn artifact
+            bundle = joblib.load(path)
+            pipe = bundle["model"]
+            scaler, clf = pipe.named_steps["standardscaler"], pipe.named_steps["logisticregression"]
+            self.features = list(bundle["features"])
+            self.mean, self.scale = list(scaler.mean_), list(scaler.scale_)
+            self.coef, self.intercept = list(clf.coef_[0]), float(clf.intercept_[0])
         with open(os.path.join(os.path.dirname(path), "metrics.json")) as fh:
             self.meta = json.load(fh)
         self.thr_high = self.meta["thresholds"]["high"]
@@ -46,9 +53,9 @@ class RiskModel:
         return "high" if p >= self.thr_high else "medium" if p >= self.thr_med else "low"
 
     def predict(self, feats: Dict[str, float]) -> Dict:
-        xs = [(float(feats[k]) - m) / s for k, m, s in zip(self.features, self.scaler.mean_, self.scaler.scale_)]
-        contrib = [c * x for c, x in zip(self.clf.coef_[0], xs)]
-        z = float(self.clf.intercept_[0] + sum(contrib))
+        xs = [(float(feats[k]) - m) / s for k, m, s in zip(self.features, self.mean, self.scale)]
+        contrib = [c * x for c, x in zip(self.coef, xs)]
+        z = float(self.intercept + sum(contrib))
         p = 1.0 / (1.0 + math.exp(-z))
         drivers: Dict[str, float] = {}
         for k, c in zip(self.features, contrib):
@@ -84,5 +91,8 @@ def get_model() -> Optional[RiskModel]:
         try:
             _model = RiskModel()
         except Exception:
-            _model = None
+            try:
+                _model = RiskModel(os.path.join(ART, "risk_model.joblib"))
+            except Exception:
+                _model = None
     return _model

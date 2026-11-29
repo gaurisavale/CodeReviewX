@@ -3,8 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/bundle-engine.mjs && next dev",
+    "build": "node scripts/bundle-engine.mjs && next build",
+    "build:demo": "node scripts/bundle-engine.mjs && STATIC_EXPORT=1 NEXT_PUBLIC_ENGINE=browser next build",
     "start": "next start",
     "lint": "eslint"
   },
